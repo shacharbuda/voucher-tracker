@@ -6,3 +6,4 @@
   <circle cx="75" cy="70" r="8" fill="white" opacity="0.9"/>
   <path d="M71 70 L73 72 L79 66" stroke="#4a90e2" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
+
