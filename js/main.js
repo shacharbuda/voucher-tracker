@@ -1,0 +1,203 @@
+/**
+ * Main application logic
+ */
+
+import { REQUIRED_FIELDS, normalizeRow, validate, toNumber, round2, calcUsed, keyFor } from "./validation.js";
+import { parseCSV, rowsToObjects, exportToCSV, downloadCSV } from "./csv.js";
+import { loadOverrides, clearOverrides, persistOverride, saveCSVData, loadCSVData, clearCSVData } from "./storage.js";
+import { setStatus, renderTable, openDialog, closeDialog, updateDialogDisplay, showDialogError, clearDialogError } from "./ui.js";
+
+// DOM elements
+const $ = (id) => document.getElementById(id);
+
+const showSpent = $("showSpent");
+const file = $("file");
+const q = $("q");
+const filter = $("filter");
+
+const dlg = $("dlg");
+const inpRemaining = $("inpRemaining");
+const inpUsed = $("inpUsed");
+
+// Application state
+let rows = []; // array of normalized row objects
+let overrides = loadOverrides(); // map key -> { used, remaining, current, updatedAt }
+
+/**
+ * Applies an update to the current voucher amount
+ */
+function applyUpdateCurrent(newCurrent, selectedIndex) {
+  const r = rows[selectedIndex];
+  if (!Number.isFinite(r._orig)) {
+    showDialogError("אי אפשר לעדכן: סכום מקורי לא מספר.");
+    return false;
+  }
+  if (!Number.isFinite(newCurrent) || newCurrent < 0) {
+    showDialogError("ערך לא תקין: חייב להיות מספר >= 0.");
+    return false;
+  }
+  if (newCurrent > r._orig) {
+    showDialogError("ערך לא הגיוני: נשאר גדול מהמקורי.");
+    return false;
+  }
+
+  // persist and update local row
+  overrides = persistOverride(r, newCurrent, overrides);
+  r._curr = round2(newCurrent);
+  r._used = calcUsed(r);
+  r["סכום נוכחי"] = String(r._curr);
+
+  updateDialogDisplay(rows, selectedIndex);
+  clearDialogError();
+  render();
+  return true;
+}
+
+/**
+ * Opens the dialog for editing a voucher
+ */
+function handleOpenDialog(idx) {
+  openDialog(idx, rows, () => {
+    // Callback for when dialog needs to update
+    render();
+  });
+}
+
+// Make it available globally for the table row click handlers
+window.openDialog = handleOpenDialog;
+
+/**
+ * Renders the entire UI
+ */
+function render() {
+  const query = q.value.trim().toLowerCase();
+  const f = filter.value;
+  const includeSpent = !!showSpent.checked;
+  renderTable(rows, query, f, includeSpent);
+}
+
+// Event handlers
+$("dlgClose")?.addEventListener("click", closeDialog);
+
+$("btnSetRemaining")?.addEventListener("click", () => {
+  const selectedIndex = dlg?._selectedIndex;
+  if (selectedIndex === undefined || selectedIndex < 0) return;
+  const val = toNumber(inpRemaining.value);
+  applyUpdateCurrent(val, selectedIndex);
+});
+
+$("btnSetUsed")?.addEventListener("click", () => {
+  const selectedIndex = dlg?._selectedIndex;
+  if (selectedIndex === undefined || selectedIndex < 0) return;
+  const r = rows[selectedIndex];
+  const used = toNumber(inpUsed.value);
+  if (!Number.isFinite(r._orig)) {
+    showDialogError("אי אפשר לעדכן: סכום מקורי לא מספר.");
+    return;
+  }
+  if (!Number.isFinite(used) || used < 0) {
+    showDialogError("ערך לא תקין: חייב להיות מספר >= 0.");
+    return;
+  }
+  if (used > r._orig) {
+    showDialogError("ערך לא הגיוני: נוצל גדול מהמקורי.");
+    return;
+  }
+  const newCurrent = round2(r._orig - used);
+  applyUpdateCurrent(newCurrent, selectedIndex);
+});
+
+$("btnMarkSpent")?.addEventListener("click", () => {
+  const selectedIndex = dlg?._selectedIndex;
+  if (selectedIndex === undefined || selectedIndex < 0) return;
+  applyUpdateCurrent(0, selectedIndex);
+});
+
+$("btnReset")?.addEventListener("click", () => {
+  const selectedIndex = dlg?._selectedIndex;
+  if (selectedIndex === undefined || selectedIndex < 0) return;
+  const r = rows[selectedIndex];
+  if (!Number.isFinite(r._orig)) return;
+  applyUpdateCurrent(r._orig, selectedIndex);
+});
+
+q?.addEventListener("input", render);
+filter?.addEventListener("change", render);
+showSpent?.addEventListener("change", render);
+
+$("btnClear")?.addEventListener("click", () => {
+  rows = [];
+  overrides = {};
+  clearOverrides();
+  clearCSVData();
+  file.value = ""; // Clear file input
+  const tbody = $("tbl")?.querySelector("tbody");
+  if (tbody) tbody.innerHTML = "";
+  setStatus("נוקה. העלה CSV כדי להתחיל מחדש.");
+});
+
+$("btnExport")?.addEventListener("click", () => {
+  if (!rows.length) return;
+  const csvContent = exportToCSV(rows);
+  downloadCSV(csvContent, "vouchers_export.csv");
+});
+
+file?.addEventListener("change", async () => {
+  const f = file.files?.[0];
+  if (!f) return;
+
+  const text = await f.text();
+  const grid = parseCSV(text);
+  const { headers, objects } = rowsToObjects(grid);
+
+  // quick header check
+  const missingHeaders = REQUIRED_FIELDS.filter((h) => !headers.includes(h));
+  if (missingHeaders.length) {
+    setStatus(
+      `<span class="bad">CSV לא מתאים.</span><br/>
+       חסרות כותרות חובה: <b>${missingHeaders.join(", ")}</b><br/>
+       נמצאו כותרות: ${headers.map((h) => `<span class="pill">${h}</span>`).join(" ")}`,
+      true
+    );
+    rows = [];
+    clearCSVData(); // Clear invalid CSV data
+    const tbody = $("tbl")?.querySelector("tbody");
+    if (tbody) tbody.innerHTML = "";
+    return;
+  }
+
+  // Save CSV data to localStorage
+  saveCSVData(objects);
+
+  rows = objects.map((obj) => normalizeRow(obj, overrides));
+  render();
+  setStatus(`נטען CSV עם ${rows.length} שורות.`);
+});
+
+// Initialize - try to load saved CSV data
+const savedObjects = loadCSVData();
+if (savedObjects && savedObjects.length > 0) {
+  // Reconstruct headers from first object keys
+  const firstObj = savedObjects[0];
+  const headers = Object.keys(firstObj);
+
+  // Validate headers
+  const missingHeaders = REQUIRED_FIELDS.filter((h) => !headers.includes(h));
+  if (missingHeaders.length === 0) {
+    // Valid saved data - load it
+    rows = savedObjects.map((obj) => normalizeRow(obj, overrides));
+    render();
+    setStatus(`נטען CSV שמור עם ${rows.length} שורות.`);
+  } else {
+    // Invalid saved data - clear it
+    clearCSVData();
+    setStatus(
+      'העלה CSV כדי להתחיל. אם אתה מצפה שזה יעבוד על "CSV ישראלי" עם ; כמפריד—זה לא. (עדיין). 😉'
+    );
+  }
+} else {
+  setStatus(
+    'העלה CSV כדי להתחיל. אם אתה מצפה שזה יעבוד על "CSV ישראלי" עם ; כמפריד—זה לא. (עדיין). 😉'
+  );
+}
+

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ניהול שוברים (CSV)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <h2>ניהול שוברים (CSV) 🧾</h2>
+
+  <div class="card row">
+    <div>
+      <div class="muted">העלה CSV עם הכותרות:</div>
+      <div class="small muted">
+        <span class="pill">תיאור</span>
+        <span class="pill">סכום נוכחי</span>
+        <span class="pill">סכום מקורי</span>
+        <span class="pill">הודעה מלאה</span>
+        <span class="muted"> (אלה חובה)</span>
+      </div>
+    </div>
+
+    <div class="row" style="margin-inline-start:auto;">
+      <input id="file" type="file" accept=".csv,text/csv" />
+      <button id="btnClear">נקה הכל (גם שמירה)</button>
+    </div>
+  </div>
+
+  <div id="status" class="topnote"></div>
+
+  <div class="card row" style="margin-top:12px;">
+    <label class="row" style="gap:8px;">
+      <span class="muted">חיפוש:</span>
+      <input id="q" type="text" placeholder="תיאור / הודעה מלאה / מקור..." style="min-width:260px;" />
+    </label>
+
+    <label class="row" style="gap:8px;">
+      <span class="muted">סינון:</span>
+      <select id="filter">
+        <option value="all">הכל</option>
+        <option value="active">רק פעילים</option>
+        <option value="invalid">שורות לא תקינות</option>
+      </select>
+    </label>
+
+    <label class="row" style="gap:8px;">
+      <input id="showSpent" type="checkbox" />
+      <span class="muted">הצג גם שוברים שכבר נוצלו</span>
+    </label>
+
+    <div class="row" style="margin-inline-start:auto;">
+      <button id="btnExport">ייצוא CSV (כולל ניצול)</button>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px;">
+    <table id="tbl">
+      <thead>
+        <tr>
+          <th class="nowrap">תיאור</th>
+          <th class="nowrap">סכום מקורי</th>
+          <th class="nowrap">סכום נוכחי</th>
+          <th class="nowrap">נוצל</th>
+          <th>הודעה מלאה</th>
+          <th class="nowrap">סטטוס</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="muted small">טיפ: לחיצה על שורה פותחת חלון לעדכון "נוצל" / "נשאר".</div>
+  </div>
+
+  <dialog id="dlg">
+    <div class="dlg-h">
+      <div>
+        <div id="dlgTitle" style="font-weight:700;"></div>
+        <div id="dlgMeta" class="muted small"></div>
+      </div>
+      <button id="dlgClose">✕</button>
+    </div>
+
+    <div class="dlg-b">
+      <div class="grid">
+        <div class="card warn">
+          <div style="font-weight:600; margin-bottom:6px;">עדכון לפי "כמה נשאר"</div>
+          <div class="muted small">תעדכן את הסכום הנוכחי (נשאר). נוצל יחושב אוטומטית.</div>
+          <div style="margin-top:10px;">
+            <label class="muted small">נשאר (סכום נוכחי)</label>
+            <input id="inpRemaining" type="number" step="0.01" min="0" style="width:100%;" />
+          </div>
+          <button id="btnSetRemaining" style="margin-top:10px;">שמור נשאר</button>
+        </div>
+
+        <div class="card warn">
+          <div style="font-weight:600; margin-bottom:6px;">עדכון לפי "כמה נוצל"</div>
+          <div class="muted small">תעדכן כמה נוצל עד עכשיו. סכום נוכחי יחושב.</div>
+          <div style="margin-top:10px;">
+            <label class="muted small">נוצל עד עכשיו</label>
+            <input id="inpUsed" type="number" step="0.01" min="0" style="width:100%;" />
+          </div>
+          <button id="btnSetUsed" style="margin-top:10px;">שמור נוצל</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="muted small" style="margin-bottom:6px;">הודעה מלאה</div>
+        <textarea id="dlgMsg" readonly></textarea>
+      </div>
+
+      <div id="dlgErr" class="topnote"></div>
+    </div>
+
+    <div class="dlg-f">
+      <button id="btnMarkSpent">סמן כמנוצל (נשאר=0)</button>
+      <button id="btnReset">אפס ניצול (נשאר=מקורי)</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
