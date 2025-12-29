@@ -16,8 +16,8 @@ const q = $("q");
 const filter = $("filter");
 
 const dlg = $("dlg");
-const inpRemaining = $("inpRemaining");
-const inpUsed = $("inpUsed");
+const inpUpdate = $("inpUpdate");
+const toggleUpdateMode = $("toggleUpdateMode");
 
 // Application state
 let rows = []; // array of normalized row objects
@@ -79,32 +79,47 @@ function render() {
 // Event handlers
 $("dlgClose")?.addEventListener("click", closeDialog);
 
-$("btnSetRemaining")?.addEventListener("click", () => {
-  const selectedIndex = dlg?._selectedIndex;
-  if (selectedIndex === undefined || selectedIndex < 0) return;
-  const val = toNumber(inpRemaining.value);
-  applyUpdateCurrent(val, selectedIndex);
-});
-
-$("btnSetUsed")?.addEventListener("click", () => {
+function handleUpdate() {
   const selectedIndex = dlg?._selectedIndex;
   if (selectedIndex === undefined || selectedIndex < 0) return;
   const r = rows[selectedIndex];
-  const used = toNumber(inpUsed.value);
+  const val = toNumber(inpUpdate.value);
+
   if (!Number.isFinite(r._orig)) {
     showDialogError("אי אפשר לעדכן: סכום מקורי לא מספר.");
     return;
   }
-  if (!Number.isFinite(used) || used < 0) {
+
+  if (!Number.isFinite(val) || val < 0) {
     showDialogError("ערך לא תקין: חייב להיות מספר >= 0.");
     return;
   }
-  if (used > r._orig) {
-    showDialogError("ערך לא הגיוני: נוצל גדול מהמקורי.");
-    return;
+
+  if (toggleUpdateMode?.checked) {
+    // "Used" mode - convert used to current
+    if (val > r._orig) {
+      showDialogError("ערך לא הגיוני: נוצל גדול מהמקורי.");
+      return;
+    }
+    const newCurrent = round2(r._orig - val);
+    applyUpdateCurrent(newCurrent, selectedIndex);
+  } else {
+    // "Remaining" mode - use value directly as current
+    if (val > r._orig) {
+      showDialogError("ערך לא הגיוני: נשאר גדול מהמקורי.");
+      return;
+    }
+    applyUpdateCurrent(val, selectedIndex);
   }
-  const newCurrent = round2(r._orig - used);
-  applyUpdateCurrent(newCurrent, selectedIndex);
+}
+
+$("btnSetUpdate")?.addEventListener("click", handleUpdate);
+
+// Allow Enter key to submit
+inpUpdate?.addEventListener("keypress", (e) => {
+  if (e.key === "Enter") {
+    handleUpdate();
+  }
 });
 
 $("btnMarkSpent")?.addEventListener("click", () => {
@@ -131,6 +146,10 @@ $("btnClear")?.addEventListener("click", () => {
   clearOverrides();
   clearCSVData();
   file.value = ""; // Clear file input
+  const fileLabel = document.querySelector(".file-input-label");
+  if (fileLabel) {
+    fileLabel.textContent = "בחר קובץ";
+  }
   const tbody = $("tbl")?.querySelector("tbody");
   if (tbody) tbody.innerHTML = "";
   setStatus("נוקה. העלה CSV כדי להתחיל מחדש.");
@@ -145,6 +164,12 @@ $("btnExport")?.addEventListener("click", () => {
 file?.addEventListener("change", async () => {
   const f = file.files?.[0];
   if (!f) return;
+
+  // Update file input label
+  const fileLabel = document.querySelector(".file-input-label");
+  if (fileLabel) {
+    fileLabel.textContent = f.name;
+  }
 
   const text = await f.text();
   const grid = parseCSV(text);

@@ -26,13 +26,51 @@ export function escapeHtml(s) {
 }
 
 /**
- * Sets status message in the UI
+ * Sets status message as a toast notification
  */
+let currentToast = null;
+let toastTimeout = null;
+
 export function setStatus(html, isError = false) {
-  const status = document.getElementById("status");
-  if (status) {
-    status.innerHTML = `<div class="card ${isError ? "warn" : ""}">${html}</div>`;
+  // Remove existing toast if any
+  if (currentToast) {
+    currentToast.classList.add("fade-out");
+    setTimeout(() => {
+      if (currentToast && currentToast.parentNode) {
+        currentToast.parentNode.removeChild(currentToast);
+      }
+      currentToast = null;
+    }, 300);
   }
+
+  if (toastTimeout) {
+    clearTimeout(toastTimeout);
+    toastTimeout = null;
+  }
+
+  // Create new toast
+  const toast = document.createElement("div");
+  toast.className = `toast ${isError ? "error" : ""}`;
+  toast.innerHTML = html;
+
+  document.body.appendChild(toast);
+  currentToast = toast;
+
+  // Auto-dismiss after 3.5 seconds
+  toastTimeout = setTimeout(() => {
+    if (currentToast === toast) {
+      toast.classList.add("fade-out");
+      setTimeout(() => {
+        if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+        if (currentToast === toast) {
+          currentToast = null;
+        }
+      }, 300);
+    }
+    toastTimeout = null;
+  }, 3500);
 }
 
 /**
@@ -170,23 +208,75 @@ export function openDialog(idx, rows, onUpdate) {
   const dlg = document.getElementById("dlg");
   const dlgTitle = document.getElementById("dlgTitle");
   const dlgMeta = document.getElementById("dlgMeta");
-  const dlgMsg = document.getElementById("dlgMsg");
   const dlgErr = document.getElementById("dlgErr");
   const dlgBody = document.querySelector(".dlg-b");
-  const inpRemaining = document.getElementById("inpRemaining");
-  const inpUsed = document.getElementById("inpUsed");
+  const dlgCurrentSum = document.getElementById("dlgCurrentSumValue");
+  const dlgContent = document.getElementById("dlgContent");
+  const toggleUpdateMode = document.getElementById("toggleUpdateMode");
+  const updateModeLabel = document.getElementById("updateModeLabel");
+  const updateModeDesc = document.getElementById("updateModeDesc");
+  const updateInputLabel = document.getElementById("updateInputLabel");
+  const inpUpdate = document.getElementById("inpUpdate");
 
-  if (!dlg || !dlgTitle || !dlgMeta || !dlgMsg || !dlgErr || !dlgBody || !inpRemaining || !inpUsed) return;
+  if (!dlg || !dlgTitle || !dlgMeta || !dlgErr || !dlgBody || !dlgCurrentSum || !dlgContent ||
+      !toggleUpdateMode || !updateModeLabel || !updateModeDesc || !updateInputLabel || !inpUpdate) return;
 
   const r = rows[idx];
   const v = validate(r);
 
-  dlgTitle.textContent = r["תיאור"] || "(ללא תיאור)";
+  // Show current sum prominently
+  dlgCurrentSum.textContent = fmtMoney(Number.isFinite(r._curr) ? r._curr : "—");
+
+  // Reorder content: code/link first, then full message, then description
+  let titleParts = [];
+  let contentHTML = "";
+
+  // Priority 1: Code or Link
+  if (r["קוד"] && String(r["קוד"]).trim()) {
+    titleParts.push(`קוד: ${String(r["קוד"]).trim()}`);
+  }
+  if (r["לינק "] && String(r["לינק "]).trim()) {
+    const link = String(r["לינק "]).trim();
+    titleParts.push(`לינק: ${link}`);
+  }
+
+  // Priority 2: Full message
+  if (r["הודעה מלאה"] && String(r["הודעה מלאה"]).trim()) {
+    const msg = String(r["הודעה מלאה"]).trim();
+    if (titleParts.length === 0) {
+      titleParts.push(msg.length > 60 ? msg.slice(0, 60) + "…" : msg);
+    }
+    contentHTML += `
+      <div class="card" style="margin-bottom:12px;">
+        <div class="muted small" style="margin-bottom:6px;">הודעה מלאה</div>
+        <textarea readonly style="width:100%; min-height:80px; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:14px; font-family:inherit; box-sizing:border-box; resize:none;">${escapeHtml(msg)}</textarea>
+      </div>
+    `;
+  }
+
+  // Priority 3: Description
+  if (r["תיאור"] && String(r["תיאור"]).trim()) {
+    const desc = String(r["תיאור"]).trim();
+    if (titleParts.length === 0) {
+      titleParts.push(desc.length > 60 ? desc.slice(0, 60) + "…" : desc);
+    }
+    if (!contentHTML.includes("הודעה מלאה")) {
+      contentHTML += `
+        <div class="card" style="margin-bottom:12px;">
+          <div class="muted small" style="margin-bottom:6px;">תיאור</div>
+          <div>${escapeHtml(desc)}</div>
+        </div>
+      `;
+    }
+  }
+
+  // Set title
+  dlgTitle.textContent = titleParts.length > 0 ? titleParts[0] : "(ללא תיאור)";
   dlgMeta.textContent = `מקורי: ${fmtMoney(r._orig)} | נוכחי: ${fmtMoney(r._curr)} | נוצל: ${fmtMoney(r._used)}`;
 
-  // Get all non-empty columns (excluding internal fields and already displayed fields)
+  // Get all other non-empty fields (excluding internal and already displayed)
   const internalFields = new Set(["_orig", "_curr", "_used", "_valid"]);
-  const excludedFromDetails = new Set(["תיאור", "סכום מקורי", "סכום נוכחי", "נוצל", "הודעה מלאה"]);
+  const excludedFromDetails = new Set(["תיאור", "סכום מקורי", "סכום נוכחי", "נוצל", "הודעה מלאה", "קוד", "לינק "]);
   const nonEmptyFields = [];
 
   for (const key of Object.keys(r)) {
@@ -197,34 +287,50 @@ export function openDialog(idx, rows, onUpdate) {
     }
   }
 
-  // Update the message field
-  dlgMsg.value = r["הודעה מלאה"] || "";
-
-  // Create or update the details section showing all non-empty fields
-  let detailsSection = dlgBody.querySelector(".dlg-details");
-  if (!detailsSection) {
-    detailsSection = document.createElement("div");
-    detailsSection.className = "card dlg-details";
-    detailsSection.style.marginTop = "12px";
-    // Insert before the error section
-    dlgBody.insertBefore(detailsSection, dlgErr);
-  }
-
+  // Add other fields if any
   if (nonEmptyFields.length > 0) {
-    let detailsHTML = '<div class="muted small" style="margin-bottom:8px; font-weight:600;">פרטים נוספים:</div>';
+    contentHTML += '<div class="card"><div class="muted small" style="margin-bottom:8px; font-weight:600;">פרטים נוספים:</div>';
     for (const { key, value } of nonEmptyFields) {
-      detailsHTML += `
+      contentHTML += `
         <div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #f0f0f0;">
           <div class="muted small" style="margin-bottom:4px;">${escapeHtml(key)}</div>
           <div>${escapeHtml(value)}</div>
         </div>
       `;
     }
-    detailsSection.innerHTML = detailsHTML;
-    detailsSection.style.display = "block";
-  } else {
-    detailsSection.style.display = "none";
+    contentHTML += '</div>';
   }
+
+  dlgContent.innerHTML = contentHTML;
+
+  // Reset toggle to "remaining" mode (default)
+  toggleUpdateMode.checked = false;
+  updateModeLabel.textContent = 'עדכון לפי "כמה נשאר"';
+  updateModeDesc.textContent = 'תעדכן את הסכום הנוכחי (נשאר). נוצל יחושב אוטומטית.';
+  updateInputLabel.textContent = 'נשאר (סכום נוכחי)';
+  inpUpdate.value = Number.isFinite(r._curr) ? r._curr : "";
+
+  // Update toggle handler - use current row data from stored index
+  toggleUpdateMode.onchange = () => {
+    const currentIdx = dlg._selectedIndex;
+    const currentRows = dlg._rows;
+    if (currentIdx === undefined || currentIdx < 0 || !currentRows) return;
+    const currentRow = currentRows[currentIdx];
+
+    if (toggleUpdateMode.checked) {
+      // "Used" mode
+      updateModeLabel.textContent = 'עדכון לפי "כמה נוצל"';
+      updateModeDesc.textContent = 'תעדכן כמה נוצל עד עכשיו. סכום נוכחי יחושב.';
+      updateInputLabel.textContent = 'נוצל עד עכשיו';
+      inpUpdate.value = Number.isFinite(currentRow._used) ? currentRow._used : "";
+    } else {
+      // "Remaining" mode
+      updateModeLabel.textContent = 'עדכון לפי "כמה נשאר"';
+      updateModeDesc.textContent = 'תעדכן את הסכום הנוכחי (נשאר). נוצל יחושב אוטומטית.';
+      updateInputLabel.textContent = 'נשאר (סכום נוכחי)';
+      inpUpdate.value = Number.isFinite(currentRow._curr) ? currentRow._curr : "";
+    }
+  };
 
   dlgErr.innerHTML = v.ok
     ? ""
@@ -233,12 +339,10 @@ export function openDialog(idx, rows, onUpdate) {
       ${v.numericBad.length ? `<div class="small">מספרים לא תקינים: ${v.numericBad.join(", ")}</div>` : ""}
     </div>`;
 
-  inpRemaining.value = Number.isFinite(r._curr) ? r._curr : "";
-  inpUsed.value = Number.isFinite(r._used) ? r._used : "";
-
-  // Store callback and index for dialog actions
+  // Store callback, index, and rows for dialog actions
   dlg._selectedIndex = idx;
   dlg._onUpdate = onUpdate;
+  dlg._rows = rows;
 
   dlg.showModal();
 }
@@ -252,6 +356,7 @@ export function closeDialog() {
     dlg.close();
     if (dlg._selectedIndex !== undefined) delete dlg._selectedIndex;
     if (dlg._onUpdate) delete dlg._onUpdate;
+    if (dlg._rows) delete dlg._rows;
   }
 }
 
@@ -261,15 +366,22 @@ export function closeDialog() {
 export function updateDialogDisplay(rows, idx) {
   const dlg = document.getElementById("dlg");
   const dlgMeta = document.getElementById("dlgMeta");
-  const inpRemaining = document.getElementById("inpRemaining");
-  const inpUsed = document.getElementById("inpUsed");
+  const dlgCurrentSum = document.getElementById("dlgCurrentSumValue");
+  const toggleUpdateMode = document.getElementById("toggleUpdateMode");
+  const inpUpdate = document.getElementById("inpUpdate");
 
-  if (!dlg || !dlgMeta || !inpRemaining || !inpUsed) return;
+  if (!dlg || !dlgMeta || !dlgCurrentSum || !toggleUpdateMode || !inpUpdate) return;
 
   const r = rows[idx];
   dlgMeta.textContent = `מקורי: ${fmtMoney(r._orig)} | נוכחי: ${fmtMoney(r._curr)} | נוצל: ${fmtMoney(r._used)}`;
-  inpRemaining.value = r._curr;
-  inpUsed.value = r._used;
+  dlgCurrentSum.textContent = fmtMoney(Number.isFinite(r._curr) ? r._curr : "—");
+
+  // Update input based on current mode
+  if (toggleUpdateMode.checked) {
+    inpUpdate.value = Number.isFinite(r._used) ? r._used : "";
+  } else {
+    inpUpdate.value = Number.isFinite(r._curr) ? r._curr : "";
+  }
 }
 
 /**

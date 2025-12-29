@@ -26,6 +26,10 @@ html {
   -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
 }
 
+.card.compact {
+  padding: 8px 12px;
+}
+
 /* Desktop: allow horizontal scroll for table */
 @media (min-width: 769px) {
   .card {
@@ -155,6 +159,48 @@ select {
   box-sizing: border-box;
 }
 
+/* File input wrapper for better styling */
+.file-input-wrapper {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.file-input-wrapper input[type="file"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.file-input-label {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  line-height: 24px;
+  transition: background 0.2s;
+}
+
+.file-input-label:hover {
+  background: #f6f6f6;
+}
+
+.file-input-wrapper input[type="file"]:focus + .file-input-label {
+  outline: 2px solid #4a90e2;
+  outline-offset: 2px;
+}
+
+.file-input-wrapper input[type="file"]:active + .file-input-label {
+  background: #e8e8e8;
+}
+
 button {
   padding: 12px 16px;
   border: 1px solid #ddd;
@@ -174,6 +220,39 @@ button:hover {
 
 button:active {
   background: #e8e8e8;
+}
+
+.btn-small {
+  padding: 6px 12px;
+  font-size: 13px;
+  min-height: 32px;
+  min-width: auto;
+}
+
+.btn-icon {
+  padding: 8px;
+  font-size: 18px;
+  min-height: 36px;
+  min-width: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.btn-icon:hover {
+  background: #f6f6f6;
+  transform: scale(1.05);
+}
+
+.btn-icon:active {
+  background: #e8e8e8;
+  transform: scale(0.95);
 }
 
 dialog {
@@ -262,11 +341,16 @@ dialog::backdrop {
     margin: 0;
   }
 
-  /* Make buttons full width on mobile */
-  button {
+  /* Make buttons full width on mobile, except icon buttons */
+  button:not(.btn-icon) {
     width: 100% !important;
     padding: 14px 16px;
     margin: 0;
+  }
+
+  /* Hide filter dropdown on mobile */
+  .filter-desktop {
+    display: none !important;
   }
 
   /* Stack filter controls vertically */
@@ -285,6 +369,18 @@ dialog::backdrop {
   label.row select {
     width: 100% !important;
     min-width: 0 !important;
+  }
+
+  /* Make show spent checkbox small on mobile */
+  .show-spent-label {
+    font-size: 12px !important;
+  }
+
+  label.row input[type="checkbox"] {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
   }
 
   /* Override inline min-width on search input */
@@ -406,6 +502,23 @@ dialog::backdrop {
   /* File input styling */
   input[type="file"] {
     padding: 10px;
+  }
+
+  .file-input-wrapper {
+    width: 100% !important;
+  }
+
+  .file-input-label {
+    width: 100% !important;
+  }
+
+  .btn-small {
+    width: 100% !important;
+  }
+
+  .btn-icon {
+    width: auto !important;
+    min-width: 36px !important;
   }
 
   /* Checkbox label spacing */
@@ -533,5 +646,148 @@ textarea:focus {
 html, body {
   overflow-x: hidden;
   max-width: 100%;
+}
+
+/* Toast notification styles */
+.toast {
+  position: fixed;
+  top: 16px;
+  z-index: 10000;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 12px 16px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  max-width: 400px;
+  animation: toastSlideIn 0.3s ease-out;
+  font-size: 14px;
+}
+
+[dir="rtl"] .toast {
+  right: 16px;
+  left: auto;
+}
+
+[dir="ltr"] .toast {
+  left: 16px;
+  right: auto;
+}
+
+.toast.warn {
+  background: #fff7e6;
+  border-color: #ffd48a;
+}
+
+.toast.error {
+  background: #ffe6e6;
+  border-color: #ffb3b3;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+[dir="ltr"] .toast {
+  animation: toastSlideInLtr 0.3s ease-out;
+}
+
+@keyframes toastSlideInLtr {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.toast.fade-out {
+  animation: toastSlideOut 0.3s ease-in forwards;
+}
+
+@keyframes toastSlideOut {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+[dir="ltr"] .toast.fade-out {
+  animation: toastSlideOutLtr 0.3s ease-in forwards;
+}
+
+@keyframes toastSlideOutLtr {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+
+/* Toggle switch styles */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: 0.3s;
+  border-radius: 24px;
+}
+
+.toggle-slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: 0.3s;
+  border-radius: 50%;
+}
+
+.toggle-switch input:checked + .toggle-slider {
+  background-color: #4a90e2;
+}
+
+.toggle-switch input:checked + .toggle-slider:before {
+  transform: translateX(24px);
+}
+
+.toggle-switch input:focus + .toggle-slider {
+  outline: 2px solid #4a90e2;
+  outline-offset: 2px;
 }
 
