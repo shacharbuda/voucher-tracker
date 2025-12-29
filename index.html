@@ -12,7 +12,7 @@
 <body>
   <h2>ניהול שוברים (CSV) 🧾</h2>
 
-  <div class="card row" style="padding:8px 12px;">
+  <div class="card row upload-row" style="padding:8px 12px;">
     <label class="file-input-wrapper">
       <input id="file" type="file" accept=".csv,text/csv" />
       <span class="file-input-label">בחר קובץ</span>
@@ -23,11 +23,8 @@
     </div>
   </div>
 
-  <div class="card row" style="margin-top:12px; padding:8px 12px;">
-    <label class="row" style="gap:8px;">
-      <span class="muted small">חיפוש:</span>
-      <input id="q" type="text" placeholder="חיפוש..." style="width:150px;" />
-    </label>
+  <div class="card row search-row" style="margin-top:12px; padding:8px 12px;">
+    <input id="q" type="text" placeholder="חיפוש..." />
 
     <label class="row filter-desktop" style="gap:8px;">
       <span class="muted">סינון:</span>
@@ -40,7 +37,7 @@
 
     <label class="row" style="gap:8px;">
       <input id="showSpent" type="checkbox" />
-      <span class="muted show-spent-label">הצג גם שוברים שכבר נוצלו</span>
+      <span class="muted show-spent-label">הצג נוצלו</span>
     </label>
   </div>
 

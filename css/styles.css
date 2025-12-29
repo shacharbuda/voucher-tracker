@@ -35,6 +35,10 @@ html {
   .card {
     overflow-x: auto;
   }
+
+  .search-row #q {
+    min-width: 300px;
+  }
 }
 
 .muted {
@@ -315,7 +319,7 @@ dialog::backdrop {
     margin-top: 10px;
   }
 
-  /* Force all rows to stack vertically on mobile */
+  /* Force all rows to stack vertically on mobile, except upload row */
   .row {
     gap: 10px !important;
     flex-direction: column !important;
@@ -323,16 +327,63 @@ dialog::backdrop {
     flex-wrap: nowrap !important;
   }
 
+  .upload-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  .upload-row .file-input-wrapper {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .upload-row .row {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    margin-inline-start: auto !important;
+  }
+
   /* Override inline styles that break mobile layout */
   .row[style*="margin-inline-start"] {
     margin-inline-start: 0 !important;
   }
 
-  /* Make all direct children of row full width */
+  /* Make all direct children of row full width, except in upload row */
   .row > * {
     width: 100% !important;
     min-width: 0 !important;
     flex: 1 1 auto !important;
+  }
+
+  .upload-row > * {
+    width: auto !important;
+  }
+
+  .upload-row .file-input-wrapper {
+    flex: 1 1 auto !important;
+    min-width: 120px;
+  }
+
+  .upload-row .row {
+    flex: 0 0 auto !important;
+  }
+
+  /* Keep search row horizontal on mobile */
+  .search-row {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+
+  .search-row > * {
+    width: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .search-row #q {
+    flex: 1 1 auto !important;
+    min-width: 200px !important;
   }
 
   /* Nested rows should also stack */
