@@ -26,6 +26,36 @@ export function escapeHtml(s) {
 }
 
 /**
+ * Converts URLs in text to clickable links
+ */
+function makeLinksClickable(text) {
+  if (!text) return text;
+  const urlRegex = /(https?:\/\/[^\s<>"{}|\\^`[\]]+)/gi;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+
+  // Find all URLs and their positions
+  while ((match = urlRegex.exec(text)) !== null) {
+    // Add text before the URL (escaped)
+    if (match.index > lastIndex) {
+      parts.push(escapeHtml(text.substring(lastIndex, match.index)));
+    }
+    // Add the URL as a clickable link
+    const url = match[0];
+    parts.push(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>`);
+    lastIndex = match.index + url.length;
+  }
+
+  // Add remaining text after last URL (escaped)
+  if (lastIndex < text.length) {
+    parts.push(escapeHtml(text.substring(lastIndex)));
+  }
+
+  return parts.length > 0 ? parts.join('') : escapeHtml(text);
+}
+
+/**
  * Sets status message as a toast notification
  */
 let currentToast = null;
@@ -170,11 +200,11 @@ export function renderTable(rows, query, filterValue, includeSpent) {
         value = fmtMoney(Number.isFinite(r._curr) ? r._curr : "—");
         cellClass = "nowrap";
       } else {
-        // For text columns, truncate long messages
+        // For text columns, truncate long messages and make links clickable
         if (col === "הודעה מלאה" && String(value).length > 220) {
-          value = escapeHtml(String(value).slice(0, 220)) + "…";
+          value = makeLinksClickable(String(value).slice(0, 220)) + "…";
         } else {
-          value = escapeHtml(String(value));
+          value = makeLinksClickable(String(value));
         }
       }
 
@@ -237,7 +267,10 @@ export function openDialog(idx, rows, onUpdate) {
   }
   if (r["לינק "] && String(r["לינק "]).trim()) {
     const link = String(r["לינק "]).trim();
-    titleParts.push(`לינק: ${link}`);
+    const linkHtml = /^https?:\/\//i.test(link)
+      ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link)}</a>`
+      : escapeHtml(link);
+    titleParts.push(`לינק: ${linkHtml}`);
   }
 
   // Priority 2: Full message
@@ -249,7 +282,7 @@ export function openDialog(idx, rows, onUpdate) {
     contentHTML += `
       <div class="card" style="margin-bottom:12px;">
         <div class="muted small" style="margin-bottom:6px;">הודעה מלאה</div>
-        <textarea readonly style="width:100%; min-height:80px; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:14px; font-family:inherit; box-sizing:border-box; resize:none;">${escapeHtml(msg)}</textarea>
+        <div style="width:100%; min-height:80px; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:14px; font-family:inherit; box-sizing:border-box; white-space:pre-wrap; word-wrap:break-word;">${makeLinksClickable(msg)}</div>
       </div>
     `;
   }
@@ -264,14 +297,14 @@ export function openDialog(idx, rows, onUpdate) {
       contentHTML += `
         <div class="card" style="margin-bottom:12px;">
           <div class="muted small" style="margin-bottom:6px;">תיאור</div>
-          <div>${escapeHtml(desc)}</div>
+          <div>${makeLinksClickable(desc)}</div>
         </div>
       `;
     }
   }
 
-  // Set title
-  dlgTitle.textContent = titleParts.length > 0 ? titleParts[0] : "(ללא תיאור)";
+  // Set title (use innerHTML to support links)
+  dlgTitle.innerHTML = titleParts.length > 0 ? titleParts[0] : "(ללא תיאור)";
   dlgMeta.textContent = `מקורי: ${fmtMoney(r._orig)} | נוכחי: ${fmtMoney(r._curr)} | נוצל: ${fmtMoney(r._used)}`;
 
   // Get all other non-empty fields (excluding internal and already displayed)
@@ -294,7 +327,7 @@ export function openDialog(idx, rows, onUpdate) {
       contentHTML += `
         <div style="margin-bottom:8px; padding-bottom:8px; border-bottom:1px solid #f0f0f0;">
           <div class="muted small" style="margin-bottom:4px;">${escapeHtml(key)}</div>
-          <div>${escapeHtml(value)}</div>
+          <div>${makeLinksClickable(value)}</div>
         </div>
       `;
     }
