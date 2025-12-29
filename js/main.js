@@ -152,10 +152,19 @@ file?.addEventListener("change", async () => {
 
   // quick header check
   const missingHeaders = REQUIRED_FIELDS.filter((h) => !headers.includes(h));
-  if (missingHeaders.length) {
+  const hasLink = headers.includes("לינק ");
+  const hasCode = headers.includes("קוד");
+  const hasFullMessage = headers.includes("הודעה מלאה");
+  const hasOptionalField = hasLink || hasCode || hasFullMessage;
+
+  if (missingHeaders.length || !hasOptionalField) {
+    const missing = [...missingHeaders];
+    if (!hasOptionalField) {
+      missing.push("לינק / קוד / הודעה מלאה (לפחות אחד)");
+    }
     setStatus(
       `<span class="bad">CSV לא מתאים.</span><br/>
-       חסרות כותרות חובה: <b>${missingHeaders.join(", ")}</b><br/>
+       חסרות כותרות חובה: <b>${missing.join(", ")}</b><br/>
        נמצאו כותרות: ${headers.map((h) => `<span class="pill">${h}</span>`).join(" ")}`,
       true
     );
@@ -183,7 +192,12 @@ if (savedObjects && savedObjects.length > 0) {
 
   // Validate headers
   const missingHeaders = REQUIRED_FIELDS.filter((h) => !headers.includes(h));
-  if (missingHeaders.length === 0) {
+  const hasLink = headers.includes("לינק ");
+  const hasCode = headers.includes("קוד");
+  const hasFullMessage = headers.includes("הודעה מלאה");
+  const hasOptionalField = hasLink || hasCode || hasFullMessage;
+
+  if (missingHeaders.length === 0 && hasOptionalField) {
     // Valid saved data - load it
     rows = savedObjects.map((obj) => normalizeRow(obj, overrides));
     render();

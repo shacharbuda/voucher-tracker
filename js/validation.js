@@ -2,7 +2,7 @@
  * Validation utilities for voucher data
  */
 
-export const REQUIRED_FIELDS = ["תיאור", "סכום נוכחי", "סכום מקורי", "הודעה מלאה"];
+export const REQUIRED_FIELDS = ["סכום נוכחי"];
 
 /**
  * Converts a value to a number, handling currency symbols and commas
@@ -19,21 +19,38 @@ export function toNumber(x) {
 }
 
 /**
+ * Checks if a field has a non-empty value
+ */
+function hasValue(obj, fieldName) {
+  const v = obj[fieldName];
+  return v !== undefined && v !== null && String(v).trim() !== "";
+}
+
+/**
  * Validates a voucher row object
+ * Valid if: has current sum (valid number) AND has at least one of: link, code, or full message
  */
 export function validate(obj) {
   const missing = [];
-  for (const k of REQUIRED_FIELDS) {
-    const v = obj[k];
-    if (v === undefined || v === null || String(v).trim() === "") missing.push(k);
-  }
-  const orig = toNumber(obj["סכום מקורי"]);
+
+  // Must have current sum
   const curr = toNumber(obj["סכום נוכחי"]);
-  const numericBad = [];
-  if (!Number.isFinite(orig)) numericBad.push("סכום מקורי");
-  if (!Number.isFinite(curr)) numericBad.push("סכום נוכחי");
-  const ok = missing.length === 0 && numericBad.length === 0;
-  return { ok, missing, numericBad };
+  if (!Number.isFinite(curr)) {
+    missing.push("סכום נוכחי");
+  }
+
+  // Must have at least one of: link, code, full message, or description
+  const hasLink = hasValue(obj, "לינק ");
+  const hasCode = hasValue(obj, "קוד");
+  const hasFullMessage = hasValue(obj, "הודעה מלאה");
+  const hasDescription = hasValue(obj, "תיאור");
+
+  if (!hasLink && !hasCode && !hasFullMessage && !hasDescription) {
+    missing.push("לינק / קוד / הודעה מלאה / תיאור (לפחות אחד)");
+  }
+
+  const ok = missing.length === 0;
+  return { ok, missing, numericBad: [] };
 }
 
 /**
