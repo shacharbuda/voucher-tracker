@@ -257,28 +257,52 @@ export function openDialog(idx, rows, onUpdate) {
   // Show current sum prominently
   dlgCurrentSum.textContent = fmtMoney(Number.isFinite(r._curr) ? r._curr : "—");
 
-  // Reorder content: code/link first, then full message, then description
-  let titleParts = [];
+  // Title should always be "תיאור" (title/description)
+  const titleText = r["תיאור"] && String(r["תיאור"]).trim()
+    ? String(r["תיאור"]).trim()
+    : "(ללא תיאור)";
+  dlgTitle.textContent = titleText;
+
+  // Content area: prioritize by code, description, full message, etc.
   let contentHTML = "";
 
   // Priority 1: Code or Link
   if (r["קוד"] && String(r["קוד"]).trim()) {
-    titleParts.push(`קוד: ${String(r["קוד"]).trim()}`);
+    const code = String(r["קוד"]).trim();
+    contentHTML += `
+      <div class="card" style="margin-bottom:12px;">
+        <div class="muted small" style="margin-bottom:6px;">קוד</div>
+        <div>${escapeHtml(code)}</div>
+      </div>
+    `;
   }
   if (r["לינק "] && String(r["לינק "]).trim()) {
     const link = String(r["לינק "]).trim();
     const linkHtml = /^https?:\/\//i.test(link)
       ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link)}</a>`
       : escapeHtml(link);
-    titleParts.push(`לינק: ${linkHtml}`);
+    contentHTML += `
+      <div class="card" style="margin-bottom:12px;">
+        <div class="muted small" style="margin-bottom:6px;">לינק</div>
+        <div>${linkHtml}</div>
+      </div>
+    `;
   }
 
-  // Priority 2: Full message
+  // Priority 2: Description (if not already shown as title)
+  if (r["תיאור"] && String(r["תיאור"]).trim()) {
+    const desc = String(r["תיאור"]).trim();
+    contentHTML += `
+      <div class="card" style="margin-bottom:12px;">
+        <div class="muted small" style="margin-bottom:6px;">תיאור</div>
+        <div>${makeLinksClickable(desc)}</div>
+      </div>
+    `;
+  }
+
+  // Priority 3: Full message
   if (r["הודעה מלאה"] && String(r["הודעה מלאה"]).trim()) {
     const msg = String(r["הודעה מלאה"]).trim();
-    if (titleParts.length === 0) {
-      titleParts.push(msg.length > 60 ? msg.slice(0, 60) + "…" : msg);
-    }
     contentHTML += `
       <div class="card" style="margin-bottom:12px;">
         <div class="muted small" style="margin-bottom:6px;">הודעה מלאה</div>
@@ -286,25 +310,6 @@ export function openDialog(idx, rows, onUpdate) {
       </div>
     `;
   }
-
-  // Priority 3: Description
-  if (r["תיאור"] && String(r["תיאור"]).trim()) {
-    const desc = String(r["תיאור"]).trim();
-    if (titleParts.length === 0) {
-      titleParts.push(desc.length > 60 ? desc.slice(0, 60) + "…" : desc);
-    }
-    if (!contentHTML.includes("הודעה מלאה")) {
-      contentHTML += `
-        <div class="card" style="margin-bottom:12px;">
-          <div class="muted small" style="margin-bottom:6px;">תיאור</div>
-          <div>${makeLinksClickable(desc)}</div>
-        </div>
-      `;
-    }
-  }
-
-  // Set title (use innerHTML to support links)
-  dlgTitle.innerHTML = titleParts.length > 0 ? titleParts[0] : "(ללא תיאור)";
   dlgMeta.textContent = `מקורי: ${fmtMoney(r._orig)} | נוכחי: ${fmtMoney(r._curr)} | נוצל: ${fmtMoney(r._used)}`;
 
   // Get all other non-empty fields (excluding internal and already displayed)
