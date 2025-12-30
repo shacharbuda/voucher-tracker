@@ -249,13 +249,35 @@ export function renderTable(rows, query, filterValue, includeSpent) {
     }
   }
 
-  // Render ungrouped items first (single vouchers without group header)
-  for (const { r, idx } of ungrouped) {
-    const tr = renderVoucherRow(r, idx, false);
-    tbody.appendChild(tr);
+  // Helper function to get current sum for sorting
+  function getCurrentSum(item) {
+    if (item.groupSum !== undefined) {
+      // It's a group
+      return item.groupSum;
+    }
+    // It's a single voucher
+    return Number.isFinite(item.r._curr) ? item.r._curr : 0;
   }
 
-  // Render groups (only those with multiple items)
+  // Helper function to get title for sorting
+  function getTitle(item) {
+    if (item.title !== undefined) {
+      // It's a group
+      return item.title;
+    }
+    // It's a single voucher
+    return (item.r["תיאור"] && String(item.r["תיאור"]).trim()) || "(ללא תיאור)";
+  }
+
+  // Prepare items for sorting (ungrouped + groups)
+  const itemsToSort = [];
+
+  // Add ungrouped items
+  for (const { r, idx } of ungrouped) {
+    itemsToSort.push({ type: "single", r, idx });
+  }
+
+  // Add groups with their sums
   for (const [title, groupItems] of multiItemGroups) {
     // Calculate group sum
     let groupSum = 0;
@@ -266,25 +288,65 @@ export function renderTable(rows, query, filterValue, includeSpent) {
     }
     groupSum = Math.round(groupSum * 100) / 100; // Round to 2 decimals
 
-    // Create group header row
-    const groupHeaderTr = document.createElement("tr");
-    groupHeaderTr.className = "group-header";
-    let groupHeaderHTML = "";
-    const colCount = allColumns.length + 2; // +2 for "נוצל" and "סטטוס" columns
+    // Sort items within the group by current sum (descending), then alphabetically by title
+    groupItems.sort((a, b) => {
+      const sumA = Number.isFinite(a.r._curr) ? a.r._curr : 0;
+      const sumB = Number.isFinite(b.r._curr) ? b.r._curr : 0;
+      if (sumB !== sumA) {
+        return sumB - sumA; // Descending by sum
+      }
+      // Secondary sort: alphabetically by title
+      const titleA = (a.r["תיאור"] && String(a.r["תיאור"]).trim()) || "";
+      const titleB = (b.r["תיאור"] && String(b.r["תיאור"]).trim()) || "";
+      return titleA.localeCompare(titleB, "he");
+    });
 
-    // First column: title with group sum
-    groupHeaderHTML += `<td colspan="${colCount}" class="group-header-cell" data-label="קבוצה">`;
-    groupHeaderHTML += `<strong>${escapeHtml(title)}</strong>`;
-    groupHeaderHTML += ` <span class="group-sum">(סכום נוכחי: ${fmtMoney(groupSum)})</span>`;
-    groupHeaderHTML += `</td>`;
+    itemsToSort.push({ type: "group", title, groupItems, groupSum });
+  }
 
-    groupHeaderTr.innerHTML = groupHeaderHTML;
-    tbody.appendChild(groupHeaderTr);
+  // Sort all items by current sum (descending), then alphabetically by title
+  itemsToSort.sort((a, b) => {
+    const sumA = getCurrentSum(a);
+    const sumB = getCurrentSum(b);
+    if (sumB !== sumA) {
+      return sumB - sumA; // Descending by sum
+    }
+    // Secondary sort: alphabetically by title
+    const titleA = getTitle(a);
+    const titleB = getTitle(b);
+    return titleA.localeCompare(titleB, "he");
+  });
 
-    // Render vouchers in this group
-    for (const { r, idx } of groupItems) {
-      const tr = renderVoucherRow(r, idx, true);
+  // Render sorted items
+  for (const item of itemsToSort) {
+    if (item.type === "single") {
+      // Render ungrouped item
+      const tr = renderVoucherRow(item.r, item.idx, false);
       tbody.appendChild(tr);
+    } else {
+      // Render group
+      const { title, groupItems, groupSum } = item;
+
+      // Create group header row
+      const groupHeaderTr = document.createElement("tr");
+      groupHeaderTr.className = "group-header";
+      let groupHeaderHTML = "";
+      const colCount = allColumns.length + 2; // +2 for "נוצל" and "סטטוס" columns
+
+      // First column: title with group sum
+      groupHeaderHTML += `<td colspan="${colCount}" class="group-header-cell" data-label="קבוצה">`;
+      groupHeaderHTML += `<strong>${escapeHtml(title)}</strong>`;
+      groupHeaderHTML += ` <span class="group-sum">(סכום נוכחי: ${fmtMoney(groupSum)})</span>`;
+      groupHeaderHTML += `</td>`;
+
+      groupHeaderTr.innerHTML = groupHeaderHTML;
+      tbody.appendChild(groupHeaderTr);
+
+      // Render vouchers in this group (already sorted)
+      for (const { r, idx } of groupItems) {
+        const tr = renderVoucherRow(r, idx, true);
+        tbody.appendChild(tr);
+      }
     }
   }
 
