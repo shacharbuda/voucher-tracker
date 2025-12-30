@@ -16,6 +16,15 @@ vouchers/
 │   ├── storage.js     # LocalStorage management for voucher overrides
 │   ├── ui.js          # UI rendering and dialog management
 │   └── utils.js       # Utility re-exports (convenience module)
+├── test/
+│   ├── validation.test.js  # Tests for validation utilities
+│   ├── csv.test.js         # Tests for CSV operations
+│   ├── storage.test.js     # Tests for storage operations
+│   ├── voucher-crud.test.js # Tests for CRUD operations
+│   ├── setup.js            # Test setup and mocks
+│   └── README.md           # Test documentation
+├── package.json       # Node.js dependencies and scripts
+├── vitest.config.js  # Vitest configuration
 └── README.md          # This file
 ```
 
@@ -26,8 +35,38 @@ vouchers/
 - Calculate used amounts automatically
 - Filter and search vouchers
 - Edit voucher usage through a dialog interface
+- Add, edit, and delete vouchers
 - Export updated data back to CSV
 - Persistent storage of changes in browser localStorage
+
+## Testing
+
+The project includes a comprehensive test suite using Vitest.
+
+### Setup
+
+Install dependencies:
+```bash
+npm install
+```
+
+### Run Tests
+
+```bash
+# Run all tests
+npm test
+
+# Run tests in watch mode
+npm test -- --watch
+
+# Run tests with UI
+npm run test:ui
+
+# Run tests with coverage
+npm run test:coverage
+```
+
+See `test/README.md` for more details about the test suite.
 
 ## Running the App
 
