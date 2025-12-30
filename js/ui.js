@@ -177,52 +177,91 @@ export function renderTable(rows, query, filterValue, includeSpent) {
       return true;
     });
 
+  // Group vouchers by title (תיאור)
+  const groups = new Map();
   for (const { r, idx } of filtered) {
-    const v = validate(r);
-    const statusTxt = v.ok ? "תקין" : "לא תקין";
-    const pillCls = v.ok ? "pill good" : "pill bad";
+    const title = (r["תיאור"] && String(r["תיאור"]).trim()) || "(ללא תיאור)";
+    if (!groups.has(title)) {
+      groups.set(title, []);
+    }
+    groups.get(title).push({ r, idx });
+  }
 
-    const tr = document.createElement("tr");
-    const isSpent = Number.isFinite(r._curr) && r._curr === 0;
-    if (isSpent) tr.classList.add("spent");
+  // Render groups
+  for (const [title, groupItems] of groups) {
+    // Calculate group sum
+    let groupSum = 0;
+    for (const { r } of groupItems) {
+      if (Number.isFinite(r._curr)) {
+        groupSum += r._curr;
+      }
+    }
+    groupSum = Math.round(groupSum * 100) / 100; // Round to 2 decimals
 
-    // Render all columns
-    let rowHTML = "";
-    for (const col of allColumns) {
-      let value = r[col] ?? "";
-      let cellClass = "";
+    // Create group header row
+    const groupHeaderTr = document.createElement("tr");
+    groupHeaderTr.className = "group-header";
+    let groupHeaderHTML = "";
+    const colCount = allColumns.length + 2; // +2 for "נוצל" and "סטטוס" columns
 
-      // Special handling for numeric columns - use internal calculated values
-      if (col === "סכום מקורי") {
-        value = fmtMoney(Number.isFinite(r._orig) ? r._orig : "—");
-        cellClass = "nowrap";
-      } else if (col === "סכום נוכחי") {
-        value = fmtMoney(Number.isFinite(r._curr) ? r._curr : "—");
-        cellClass = "nowrap";
-      } else {
-        // For text columns, truncate long messages and make links clickable
-        if (col === "הודעה מלאה" && String(value).length > 220) {
-          value = makeLinksClickable(String(value).slice(0, 220)) + "…";
+    // First column: title with group sum
+    groupHeaderHTML += `<td colspan="${colCount}" class="group-header-cell" data-label="קבוצה">`;
+    groupHeaderHTML += `<strong>${escapeHtml(title)}</strong>`;
+    groupHeaderHTML += ` <span class="group-sum">(סכום נוכחי: ${fmtMoney(groupSum)})</span>`;
+    groupHeaderHTML += `</td>`;
+
+    groupHeaderTr.innerHTML = groupHeaderHTML;
+    tbody.appendChild(groupHeaderTr);
+
+    // Render vouchers in this group
+    for (const { r, idx } of groupItems) {
+      const v = validate(r);
+      const statusTxt = v.ok ? "תקין" : "לא תקין";
+      const pillCls = v.ok ? "pill good" : "pill bad";
+
+      const tr = document.createElement("tr");
+      const isSpent = Number.isFinite(r._curr) && r._curr === 0;
+      if (isSpent) tr.classList.add("spent");
+      tr.classList.add("group-item");
+
+      // Render all columns
+      let rowHTML = "";
+      for (const col of allColumns) {
+        let value = r[col] ?? "";
+        let cellClass = "";
+
+        // Special handling for numeric columns - use internal calculated values
+        if (col === "סכום מקורי") {
+          value = fmtMoney(Number.isFinite(r._orig) ? r._orig : "—");
+          cellClass = "nowrap";
+        } else if (col === "סכום נוכחי") {
+          value = fmtMoney(Number.isFinite(r._curr) ? r._curr : "—");
+          cellClass = "nowrap";
         } else {
-          value = makeLinksClickable(String(value));
+          // For text columns, truncate long messages and make links clickable
+          if (col === "הודעה מלאה" && String(value).length > 220) {
+            value = makeLinksClickable(String(value).slice(0, 220)) + "…";
+          } else {
+            value = makeLinksClickable(String(value));
+          }
         }
+
+        rowHTML += `<td class="${cellClass}" data-label="${escapeHtml(col)}">${value}</td>`;
       }
 
-      rowHTML += `<td class="${cellClass}" data-label="${escapeHtml(col)}">${value}</td>`;
+      // Always add calculated "נוצל" column (it's not in CSV, it's calculated)
+      const used = fmtMoney(Number.isFinite(r._used) ? r._used : "—");
+      rowHTML += `<td class="nowrap" data-label="נוצל">${used}</td>`;
+
+      // Add status column
+      rowHTML += `<td class="nowrap" data-label="סטטוס"><span class="${pillCls}">${statusTxt}</span></td>`;
+
+      tr.innerHTML = rowHTML;
+      tr.addEventListener("click", () => {
+        if (window.openDialog) window.openDialog(idx);
+      });
+      tbody.appendChild(tr);
     }
-
-    // Always add calculated "נוצל" column (it's not in CSV, it's calculated)
-    const used = fmtMoney(Number.isFinite(r._used) ? r._used : "—");
-    rowHTML += `<td class="nowrap" data-label="נוצל">${used}</td>`;
-
-    // Add status column
-    rowHTML += `<td class="nowrap" data-label="סטטוס"><span class="${pillCls}">${statusTxt}</span></td>`;
-
-    tr.innerHTML = rowHTML;
-    tr.addEventListener("click", () => {
-      if (window.openDialog) window.openDialog(idx);
-    });
-    tbody.appendChild(tr);
   }
 
   const okCount = rows.filter((r) => r._valid).length;

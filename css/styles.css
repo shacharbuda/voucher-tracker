@@ -511,6 +511,31 @@ dialog::backdrop {
     display: none;
   }
 
+  /* Group header on mobile */
+  tbody tr.group-header {
+    display: block;
+    margin-bottom: 8px;
+    border: 2px solid #4a90e2;
+    border-radius: 8px;
+    padding: 12px;
+    background: #f0f7ff;
+  }
+
+  tbody tr.group-header td.group-header-cell {
+    display: block !important;
+    padding: 0;
+    border: none;
+    text-align: right;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  tbody tr.group-item {
+    margin-top: 0;
+  }
+
   /* Make sure table container doesn't overflow on mobile */
   .card {
     overflow-x: visible;
@@ -667,6 +692,39 @@ tr.spent {
 
 tr.spent td {
   text-decoration: line-through;
+}
+
+/* Group header styles */
+tr.group-header {
+  background: #f0f7ff;
+  border-top: 2px solid #4a90e2;
+  border-bottom: 2px solid #4a90e2;
+  cursor: default;
+}
+
+tr.group-header:hover {
+  background: #e6f2ff;
+}
+
+tr.group-header td.group-header-cell {
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  border-bottom: 2px solid #4a90e2;
+}
+
+tr.group-header td.group-header-cell .group-sum {
+  color: #4a90e2;
+  font-weight: 700;
+  margin-inline-start: 8px;
+}
+
+tr.group-item {
+  background: #fafbfc;
+}
+
+tr.group-item:hover {
+  background: #f5f7fa;
 }
 
 /* Improve touch targets for interactive elements */
