@@ -19,6 +19,7 @@
       <span class="file-input-label">בחר קובץ</span>
     </label>
     <div class="row" style="margin-inline-start:auto; gap:8px;">
+      <button id="btnAdd" class="btn-icon" title="הוסף שובר">➕</button>
       <button id="btnExport" class="btn-icon" title="ייצוא CSV">💾</button>
       <button id="btnClear" class="btn-icon" title="נקה הכל">🗑️</button>
     </div>
@@ -52,6 +53,7 @@
           <th class="nowrap">נוצל</th>
           <th>הודעה מלאה</th>
           <th class="nowrap">סטטוס</th>
+          <th class="nowrap">פעולות</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -100,6 +102,54 @@
     <div class="dlg-f">
       <button id="btnMarkSpent">סמן כמנוצל (נשאר=0)</button>
       <button id="btnReset">אפס ניצול (נשאר=מקורי)</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlgEdit">
+    <div class="dlg-h">
+      <div>
+        <div id="dlgEditTitle" style="font-weight:700;">הוסף/ערוך שובר</div>
+      </div>
+      <button id="dlgEditClose">✕</button>
+    </div>
+
+    <div class="dlg-b">
+      <div id="dlgEditErr" class="topnote"></div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <label class="muted small" style="display:block; margin-bottom:4px;">תיאור *</label>
+        <input id="inpEditDescription" type="text" style="width:100%;" />
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <label class="muted small" style="display:block; margin-bottom:4px;">סכום מקורי *</label>
+        <input id="inpEditOriginal" type="number" step="0.01" min="0" style="width:100%;" />
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <label class="muted small" style="display:block; margin-bottom:4px;">סכום נוכחי *</label>
+        <input id="inpEditCurrent" type="number" step="0.01" min="0" style="width:100%;" />
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <label class="muted small" style="display:block; margin-bottom:4px;">קוד</label>
+        <input id="inpEditCode" type="text" style="width:100%;" />
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <label class="muted small" style="display:block; margin-bottom:4px;">לינק</label>
+        <input id="inpEditLink" type="text" style="width:100%;" />
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <label class="muted small" style="display:block; margin-bottom:4px;">הודעה מלאה</label>
+        <textarea id="inpEditFullMessage" style="width:100%; min-height:100px; padding:12px; border:1px solid #ddd; border-radius:10px; font-size:14px; font-family:inherit; box-sizing:border-box; resize:vertical;"></textarea>
+      </div>
+    </div>
+
+    <div class="dlg-f">
+      <button id="btnEditSave" style="margin-inline-end:8px;">שמור</button>
+      <button id="btnEditCancel">ביטול</button>
     </div>
   </dialog>
 

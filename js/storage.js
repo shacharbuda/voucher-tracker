@@ -81,3 +81,25 @@ export function clearCSVData() {
   localStorage.removeItem(CSV_DATA_KEY);
 }
 
+/**
+ * Updates CSV data in localStorage from normalized rows
+ */
+export function updateCSVData(rows) {
+  try {
+    // Convert normalized rows back to raw objects (without internal fields)
+    const rawObjects = rows.map(r => {
+      const obj = {};
+      // Copy all non-internal fields
+      for (const key of Object.keys(r)) {
+        if (!key.startsWith("_")) {
+          obj[key] = r[key];
+        }
+      }
+      return obj;
+    });
+    localStorage.setItem(CSV_DATA_KEY, JSON.stringify(rawObjects));
+  } catch (e) {
+    console.error("Failed to update CSV data:", e);
+  }
+}
+

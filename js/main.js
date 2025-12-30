@@ -4,8 +4,8 @@
 
 import { REQUIRED_FIELDS, normalizeRow, validate, toNumber, round2, calcUsed, keyFor } from "./validation.js";
 import { parseCSV, rowsToObjects, exportToCSV, downloadCSV } from "./csv.js";
-import { loadOverrides, clearOverrides, persistOverride, saveCSVData, loadCSVData, clearCSVData } from "./storage.js";
-import { setStatus, renderTable, openDialog, closeDialog, updateDialogDisplay, showDialogError, clearDialogError } from "./ui.js";
+import { loadOverrides, clearOverrides, persistOverride, saveOverrides, saveCSVData, loadCSVData, clearCSVData, updateCSVData } from "./storage.js";
+import { setStatus, renderTable, openDialog, closeDialog, updateDialogDisplay, showDialogError, clearDialogError, openEditDialog, closeEditDialog, showEditDialogError, clearEditDialogError } from "./ui.js";
 
 // DOM elements
 const $ = (id) => document.getElementById(id);
@@ -65,6 +65,148 @@ function handleOpenDialog(idx) {
 
 // Make it available globally for the table row click handlers
 window.openDialog = handleOpenDialog;
+
+/**
+ * Handles adding a new voucher
+ */
+function handleAddVoucher() {
+  openEditDialog(rows, null, () => {
+    render();
+  });
+}
+
+/**
+ * Handles editing a voucher
+ */
+function handleEditVoucher(idx) {
+  openEditDialog(rows, idx, () => {
+    render();
+  });
+}
+
+/**
+ * Handles saving a voucher (add or edit)
+ */
+function handleSaveVoucher() {
+  const dlgEdit = $("dlgEdit");
+  if (!dlgEdit) return;
+
+  const isEdit = dlgEdit._isEdit;
+  const editIndex = dlgEdit._editIndex;
+  const rows = dlgEdit._rows;
+
+  const inpEditDescription = $("inpEditDescription");
+  const inpEditOriginal = $("inpEditOriginal");
+  const inpEditCurrent = $("inpEditCurrent");
+  const inpEditCode = $("inpEditCode");
+  const inpEditLink = $("inpEditLink");
+  const inpEditFullMessage = $("inpEditFullMessage");
+
+  if (!inpEditDescription || !inpEditOriginal || !inpEditCurrent ||
+      !inpEditCode || !inpEditLink || !inpEditFullMessage) return;
+
+  // Get values
+  const description = inpEditDescription.value.trim();
+  const original = toNumber(inpEditOriginal.value);
+  const current = toNumber(inpEditCurrent.value);
+  const code = inpEditCode.value.trim();
+  const link = inpEditLink.value.trim();
+  const fullMessage = inpEditFullMessage.value.trim();
+
+  // Validate
+  if (!description) {
+    showEditDialogError("תיאור הוא שדה חובה");
+    return;
+  }
+
+  if (!Number.isFinite(original) || original < 0) {
+    showEditDialogError("סכום מקורי חייב להיות מספר >= 0");
+    return;
+  }
+
+  if (!Number.isFinite(current) || current < 0) {
+    showEditDialogError("סכום נוכחי חייב להיות מספר >= 0");
+    return;
+  }
+
+  if (current > original) {
+    showEditDialogError("סכום נוכחי לא יכול להיות גדול מסכום מקורי");
+    return;
+  }
+
+  // Check that at least one of code, link, or fullMessage exists
+  if (!code && !link && !fullMessage) {
+    showEditDialogError("חייב למלא לפחות אחד מהשדות: קוד, לינק, או הודעה מלאה");
+    return;
+  }
+
+  // Create/update voucher object
+  const voucherObj = {
+    "תיאור": description,
+    "סכום מקורי": String(original),
+    "סכום נוכחי": String(current),
+  };
+
+  if (code) voucherObj["קוד"] = code;
+  if (link) voucherObj["לינק "] = link;
+  if (fullMessage) voucherObj["הודעה מלאה"] = fullMessage;
+
+  if (isEdit && editIndex !== null && editIndex >= 0 && editIndex < rows.length) {
+    // Update existing voucher
+    const oldRow = rows[editIndex];
+    // Preserve other fields that might exist
+    const updatedRow = { ...oldRow, ...voucherObj };
+    rows[editIndex] = normalizeRow(updatedRow, overrides);
+    setStatus("שובר עודכן בהצלחה");
+  } else {
+    // Add new voucher
+    const newRow = normalizeRow(voucherObj, overrides);
+    rows.push(newRow);
+    setStatus("שובר נוסף בהצלחה");
+  }
+
+  // Save to localStorage
+  updateCSVData(rows);
+
+  clearEditDialogError();
+  closeEditDialog();
+  render();
+}
+
+/**
+ * Handles deleting a voucher
+ */
+function handleDeleteVoucher(idx) {
+  if (idx < 0 || idx >= rows.length) return;
+
+  const r = rows[idx];
+  const description = r["תיאור"] || "(ללא תיאור)";
+
+  if (!confirm(`האם אתה בטוח שברצונך למחוק את השובר "${description}"?`)) {
+    return;
+  }
+
+  // Remove from rows
+  rows.splice(idx, 1);
+
+  // Update localStorage
+  updateCSVData(rows);
+
+  // Clear override if exists
+  const key = keyFor(r);
+  if (overrides[key]) {
+    delete overrides[key];
+    // Re-save remaining overrides
+    saveOverrides(overrides);
+  }
+
+  setStatus("שובר נמחק בהצלחה");
+  render();
+}
+
+// Make functions available globally
+window.openEditDialog = handleEditVoucher;
+window.deleteVoucher = handleDeleteVoucher;
 
 /**
  * Renders the entire UI
@@ -136,6 +278,25 @@ $("btnReset")?.addEventListener("click", () => {
   applyUpdateCurrent(r._orig, selectedIndex);
 });
 
+// Edit dialog event handlers
+$("dlgEditClose")?.addEventListener("click", closeEditDialog);
+$("btnEditCancel")?.addEventListener("click", closeEditDialog);
+$("btnEditSave")?.addEventListener("click", handleSaveVoucher);
+
+// Allow Enter key to submit in edit dialog
+const inpEditDescription = $("inpEditDescription");
+const inpEditOriginal = $("inpEditOriginal");
+const inpEditCurrent = $("inpEditCurrent");
+inpEditDescription?.addEventListener("keypress", (e) => {
+  if (e.key === "Enter" && e.ctrlKey) handleSaveVoucher();
+});
+inpEditOriginal?.addEventListener("keypress", (e) => {
+  if (e.key === "Enter" && e.ctrlKey) handleSaveVoucher();
+});
+inpEditCurrent?.addEventListener("keypress", (e) => {
+  if (e.key === "Enter" && e.ctrlKey) handleSaveVoucher();
+});
+
 q?.addEventListener("input", render);
 filter?.addEventListener("change", render);
 showSpent?.addEventListener("change", render);
@@ -154,6 +315,8 @@ $("btnClear")?.addEventListener("click", () => {
   if (tbody) tbody.innerHTML = "";
   setStatus("נוקה. העלה CSV כדי להתחיל מחדש.");
 });
+
+$("btnAdd")?.addEventListener("click", handleAddVoucher);
 
 $("btnExport")?.addEventListener("click", () => {
   if (!rows.length) return;

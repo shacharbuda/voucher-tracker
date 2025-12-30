@@ -152,6 +152,11 @@ export function renderTable(rows, query, filterValue, includeSpent) {
     statusTh.className = "nowrap";
     statusTh.textContent = "סטטוס";
     headerRow.appendChild(statusTh);
+    // Add actions column
+    const actionsTh = document.createElement("th");
+    actionsTh.className = "nowrap";
+    actionsTh.textContent = "פעולות";
+    headerRow.appendChild(actionsTh);
   }
 
   tbody.innerHTML = "";
@@ -220,10 +225,35 @@ export function renderTable(rows, query, filterValue, includeSpent) {
     // Add status column
     rowHTML += `<td class="nowrap" data-label="סטטוס"><span class="${pillCls}">${statusTxt}</span></td>`;
 
+    // Add actions column
+    rowHTML += `<td class="nowrap" data-label="פעולות">
+      <div style="display:flex; gap:4px; justify-content:flex-end;">
+        <button class="btn-icon-small" data-action="edit" data-index="${idx}" title="ערוך">✏️</button>
+        <button class="btn-icon-small" data-action="delete" data-index="${idx}" title="מחק">🗑️</button>
+      </div>
+    </td>`;
+
     tr.innerHTML = rowHTML;
-    tr.addEventListener("click", () => {
-      if (window.openDialog) window.openDialog(idx);
+
+    // Keep the row click for opening the usage dialog
+    const cells = tr.querySelectorAll("td:not(:last-child)");
+    cells.forEach(cell => {
+      cell.addEventListener("click", () => {
+        if (window.openDialog) window.openDialog(idx);
+      });
     });
+
+    // Handle edit/delete button clicks
+    tr.querySelector('[data-action="edit"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (window.openEditDialog) window.openEditDialog(idx);
+    });
+
+    tr.querySelector('[data-action="delete"]')?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (window.deleteVoucher) window.deleteVoucher(idx);
+    });
+
     return tr;
   }
 
@@ -331,7 +361,7 @@ export function renderTable(rows, query, filterValue, includeSpent) {
       const groupHeaderTr = document.createElement("tr");
       groupHeaderTr.className = "group-header";
       let groupHeaderHTML = "";
-      const colCount = allColumns.length + 2; // +2 for "נוצל" and "סטטוס" columns
+      const colCount = allColumns.length + 3; // +2 for "נוצל" and "סטטוס" columns, +1 for "פעולות"
 
       // First column: title with group sum
       groupHeaderHTML += `<td colspan="${colCount}" class="group-header-cell" data-label="קבוצה">`;
@@ -564,6 +594,90 @@ export function clearDialogError() {
   const dlgErr = document.getElementById("dlgErr");
   if (dlgErr) {
     dlgErr.innerHTML = "";
+  }
+}
+
+/**
+ * Opens the edit/add voucher dialog
+ */
+export function openEditDialog(rows, idx = null, onSave) {
+  const dlgEdit = document.getElementById("dlgEdit");
+  const dlgEditTitle = document.getElementById("dlgEditTitle");
+  const dlgEditErr = document.getElementById("dlgEditErr");
+  const inpEditDescription = document.getElementById("inpEditDescription");
+  const inpEditOriginal = document.getElementById("inpEditOriginal");
+  const inpEditCurrent = document.getElementById("inpEditCurrent");
+  const inpEditCode = document.getElementById("inpEditCode");
+  const inpEditLink = document.getElementById("inpEditLink");
+  const inpEditFullMessage = document.getElementById("inpEditFullMessage");
+
+  if (!dlgEdit || !dlgEditTitle || !dlgEditErr || !inpEditDescription || !inpEditOriginal ||
+      !inpEditCurrent || !inpEditCode || !inpEditLink || !inpEditFullMessage) return;
+
+  // Clear error
+  dlgEditErr.innerHTML = "";
+
+  if (idx !== null && idx >= 0 && idx < rows.length) {
+    // Edit mode
+    const r = rows[idx];
+    dlgEditTitle.textContent = "ערוך שובר";
+    inpEditDescription.value = r["תיאור"] ?? "";
+    inpEditOriginal.value = Number.isFinite(r._orig) ? r._orig : (r["סכום מקורי"] ?? "");
+    inpEditCurrent.value = Number.isFinite(r._curr) ? r._curr : (r["סכום נוכחי"] ?? "");
+    inpEditCode.value = r["קוד"] ?? "";
+    inpEditLink.value = r["לינק "] ?? "";
+    inpEditFullMessage.value = r["הודעה מלאה"] ?? "";
+    dlgEdit._isEdit = true;
+    dlgEdit._editIndex = idx;
+  } else {
+    // Add mode
+    dlgEditTitle.textContent = "הוסף שובר";
+    inpEditDescription.value = "";
+    inpEditOriginal.value = "";
+    inpEditCurrent.value = "";
+    inpEditCode.value = "";
+    inpEditLink.value = "";
+    inpEditFullMessage.value = "";
+    dlgEdit._isEdit = false;
+    dlgEdit._editIndex = null;
+  }
+
+  dlgEdit._rows = rows;
+  dlgEdit._onSave = onSave;
+  dlgEdit.showModal();
+}
+
+/**
+ * Closes the edit dialog
+ */
+export function closeEditDialog() {
+  const dlgEdit = document.getElementById("dlgEdit");
+  if (dlgEdit) {
+    dlgEdit.close();
+    if (dlgEdit._isEdit !== undefined) delete dlgEdit._isEdit;
+    if (dlgEdit._editIndex !== undefined) delete dlgEdit._editIndex;
+    if (dlgEdit._rows) delete dlgEdit._rows;
+    if (dlgEdit._onSave) delete dlgEdit._onSave;
+  }
+}
+
+/**
+ * Shows an error message in the edit dialog
+ */
+export function showEditDialogError(message) {
+  const dlgEditErr = document.getElementById("dlgEditErr");
+  if (dlgEditErr) {
+    dlgEditErr.innerHTML = `<div class="card warn"><span class="bad">${message}</span></div>`;
+  }
+}
+
+/**
+ * Clears the edit dialog error message
+ */
+export function clearEditDialogError() {
+  const dlgEditErr = document.getElementById("dlgEditErr");
+  if (dlgEditErr) {
+    dlgEditErr.innerHTML = "";
   }
 }
 
